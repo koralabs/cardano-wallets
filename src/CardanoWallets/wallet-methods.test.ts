@@ -1,6 +1,5 @@
 import { CardanoWallets } from '.';
 import { Buffer } from 'buffer';
-import { Blockfrost } from '../lib/blockfrost';
 import { loadCardanoWasm } from '../lib/serialize';
 
 const valueHex = async (lovelace: string): Promise<string> => {
@@ -45,19 +44,7 @@ describe('CardanoWallets balance and staking checks', () => {
         expect(await CardanoWallets.isMainnet()).toBe(false);
     });
 
-    it('passes when a registration exists', async () => {
-        jest.spyOn(Blockfrost, 'getAccountsRegistrations').mockResolvedValue({ data: [{ action: 'registered' }] } as any);
-        await expect(CardanoWallets.verifyStaking({ rewardAddress: 'stake1x' })).resolves.toBeUndefined();
-    });
-
-    it.each([
-        ['an error result', { error: 'boom' }],
-        ['no data', {}],
-        ['an empty registration list', { data: [] }]
-    ])('throws NotDelegated on %s', async (_n, result) => {
-        jest.spyOn(Blockfrost, 'getAccountsRegistrations').mockResolvedValue(result as any);
-        await expect(CardanoWallets.verifyStaking({ rewardAddress: 'stake1x' })).rejects.toThrow('Not delegated');
-    });
+    // Registration and missing/provider-error cases moved to staking.test.ts, which uses real reward address decoding and a network-boundary fake.
 
     it('forwards signTx and submitTx to the wallet unchanged', async () => {
         const signTx = jest.fn(async () => 'witness');

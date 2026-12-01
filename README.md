@@ -53,6 +53,24 @@ const minimumBalanceNeeded = 100;
 await CardanoWallets.verifyBalance(minimumBalanceNeeded);
 ```
 
+## Verifying stake registration
+
+`verifyStaking` checks current stake registration using an explicitly supplied scoped backend; it does not require pool delegation. CIP-30 supplies reward addresses but does not report pool delegation. No Blockfrost URL, project ID, or other browser token is needed. There is deliberately no default backend: deploy and verify the matching public API route and its CORS configuration before enabling clients.
+
+```typescript
+import CardanoWallets, { createStakeAccountLookup } from '@koralabs/cardano-wallets';
+
+// Supply the origin of a deployed API instance matching the chosen network.
+const lookup = createStakeAccountLookup('https://your-deployed-api.example');
+const [rewardAddress] = await CardanoWallets.getRewardAddresses();
+await CardanoWallets.verifyStaking({ rewardAddress, lookup }); // mainnet
+await CardanoWallets.verifyStaking({ rewardAddress, network: 'preview', lookup }); // or 'preprod'
+```
+
+The backend must implement `GET /stake-accounts/{network}/{address}` as documented by `api.handle.me`; alternatively pass a `StakeAccountLookup` function returning the same account object or `null` for an absent account. Never embed a paid provider token. Choose the test network explicitly: preview and preprod addresses cannot be distinguished by their network ID. Mainnet is the default; mismatched address/network combinations reject. An absent or deregistered account rejects with `Not delegated`; a registered account without pool delegation succeeds. Network, rate-limit, and malformed-response errors remain errors rather than being interpreted as absence. Requests through the supplied HTTP adapter share a browser-instance queue and honor exposed rate-limit headers. Failed requests are not retried automatically.
+
+**0.5 migration:** Staking verification checks current registration, not the existence of any historical registration event. A deregistered account now fails; a registered account without a pool still passes. The old implementation accepted any nonempty registration history, including a historical deregistration, if its expected response wrapper was present. Applications requiring pool delegation must implement that separate policy using the scoped lookup result. Remove `BLOCKFROST_URL` and `PUBLIC_BLOCKFROST_PROJECT_ID` configuration used only by this package. The internal Blockfrost helper, including its unused history method, has been removed; it was not exported from the package entry point. Consumers deep-importing that internal helper must migrate separately. The package does not expose a rewards-history API.
+
 ## Getting policy assets
 
 ```javascript
