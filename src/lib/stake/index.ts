@@ -3,6 +3,16 @@ import axios from 'axios';
 export type StakeNetwork = 'mainnet' | 'preview' | 'preprod';
 export type StakeAccountLookup = (address: string, network: StakeNetwork) => Promise<unknown>;
 
+export class StakeAccountRateLimitError extends Error {
+    readonly retryAfterMs: number;
+
+    constructor(readonly status: number, readonly retryAt: number, receivedAt: number) {
+        super(`Stake account lookup held (HTTP ${status}): retry after ${Math.ceil((retryAt - receivedAt) / 1000)}s`);
+        this.name = 'StakeAccountRateLimitError';
+        this.retryAfterMs = retryAt - receivedAt;
+    }
+}
+
 let nextRequest = 0;
 let queue: Promise<void> = Promise.resolve();
 
@@ -49,9 +59,12 @@ export function createStakeAccountLookup(origin: string): StakeAccountLookup {
                     : value && typeof value === 'object' ? Number(value.seconds ?? 0) * 1000 + Number(value.nanos ?? 0) / 1e6 : NaN;
                 if (Number.isFinite(delay) && delay >= 0) nextRequest = Math.max(nextRequest, now + delay);
             }
-            if (response.status === 429) nextRequest = Math.max(nextRequest, now + 60000);
-            if (response.status === 404 && response.data?.code === 'stake_account_not_found') return null;
-            if (response.status < 200 || response.status >= 300) throw new Error(`Stake account lookup failed (HTTP ${response.status})`);
+            if (response.status === 429 && nextRequest <= now) nextRequest = now + 60000;
+            if (response.status < 200 || response.status >= 300) {
+                if (nextRequest > now) throw new StakeAccountRateLimitError(response.status, nextRequest, now);
+                if (response.status === 404 && response.data?.code === 'stake_account_not_found') return null;
+                throw new Error(`Stake account lookup failed (HTTP ${response.status})`);
+            }
             return response.data;
         });
         queue = request.then(() => undefined, () => undefined);

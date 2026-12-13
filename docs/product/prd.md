@@ -16,6 +16,6 @@ No provider injection, nonstandard namespace adaptation, certified live Exodus s
 
 ## Stake verification
 
-Consumers can verify a reward account's current stake registration without embedding a paid provider credential. Pool delegation is not required. Mainnet is the default; callers select preview or preprod explicitly. Missing or deregistered accounts are distinct from provider failures. CIP-30 alone does not provide this chain state.
+Consumers can verify a reward account's current stake registration without embedding a paid provider credential. Pool delegation is not required. Mainnet is the default; callers select preview or preprod explicitly. Missing or deregistered accounts are distinct from provider failures. For a provider hold, callers can show when a request may retry without starting another request before the deadline. CIP-30 alone does not provide this chain state.
 
 See the [implementation spec](../spec/spec.md).
