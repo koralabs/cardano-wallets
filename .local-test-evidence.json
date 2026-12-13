@@ -1,6 +1,6 @@
 {
-  "commit": "f8d0d2018bb68561d39e6667bd318ca5b742fe73",
+  "commit": "6c4c4dd761cd9a56b6ee2050b46f78b52fbb31e8",
   "result": "pass",
-  "command": "scripts/local-tests.sh",
-  "at": "2026-11-04T18:51:22Z"
+  "command": "bash -c yarn install --frozen-lockfile && yarn build && yarn test --runInBand",
+  "at": "2026-12-13T03:49:38Z"
 }

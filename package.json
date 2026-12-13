@@ -1,6 +1,6 @@
 {
   "name": "@koralabs/cardano-wallets",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "Library for connecting cardano wallets in the browser using CIP-30",
   "main": "lib/index.js",
   "types": "lib/index.d.ts",
@@ -25,7 +25,7 @@
   ],
   "scripts": {
     "test": "node --experimental-vm-modules node_modules/.bin/jest",
-    "build": "tsc",
+    "build": "node -e \"require('fs').rmSync('lib', { recursive: true, force: true })\" && tsc",
     "npm:publish": "yarn build && yarn publish"
   },
   "author": "",

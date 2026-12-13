@@ -3,7 +3,7 @@ import { EnabledWallet, Wallet } from '../interfaces/Wallet';
 import { Buffer } from 'buffer';
 import { Asset, Utxo } from '../interfaces/Utxo';
 import { Paginate } from '../interfaces/Paginate';
-import { Blockfrost } from '../lib/blockfrost';
+import { StakeAccountLookup, StakeNetwork } from '../lib/stake';
 import { WalletError } from '../enums/WalletError';
 import { loadCardanoWasm } from '../lib/serialize';
 import { BuildTransactionInput } from '../interfaces/BuildTransactionInput';
@@ -336,24 +336,29 @@ export class CardanoWallets {
 
     /**
      *
-     * Used to verify a wallet is actively staked
+     * Used to verify a reward account is currently registered. Pool delegation is not required.
      *
-     * @param { rewardAddress: string }
-     * @returns void if staked, throws NotDelegated error if not
+     * @param rewardAddress, network and scoped lookup
+     * @returns void if registered, throws NotDelegated error if absent or deregistered
      *
      */
-    public static async verifyStaking({ rewardAddress }: { rewardAddress: string }): Promise<void> {
-        const result = await Blockfrost.getAccountsRegistrations(rewardAddress);
-        if (result.error) throw new Error(WalletError.NotDelegated);
-        if (!result.data) throw new Error(WalletError.NotDelegated);
-
-        const {
-            data: [currentRegistration]
-        } = result;
-
-        if (!currentRegistration) {
-            throw new Error(WalletError.NotDelegated);
+    public static async verifyStaking({ rewardAddress, network = 'mainnet', lookup }: { rewardAddress: string; network?: StakeNetwork; lookup: StakeAccountLookup }): Promise<void> {
+        if (!['mainnet', 'preview', 'preprod'].includes(network)) throw new Error('Invalid stake network');
+        if (typeof lookup !== 'function') throw new Error('Stake account lookup is required');
+        const lib = await loadCardanoWasm();
+        const address = lib.Address.from_bech32(rewardAddress);
+        if (!lib.RewardAddress.from_address(address) || address.network_id() !== (network === 'mainnet' ? 1 : 0)) {
+            throw new Error('Reward address does not match stake network');
         }
+        const account = await lookup(rewardAddress, network);
+        if (account === null) throw new Error(WalletError.NotDelegated);
+        if (!account || typeof account !== 'object' || Array.isArray(account)) throw new Error('Invalid stake account response');
+        const { stake_address, status, delegated_pool } = account as Record<string, unknown>;
+        if (stake_address !== rewardAddress || !['registered', 'not registered'].includes(status as string) ||
+            !(delegated_pool === null || (typeof delegated_pool === 'string' && delegated_pool.length > 0))) {
+            throw new Error('Invalid stake account response');
+        }
+        if (status !== 'registered') throw new Error(WalletError.NotDelegated);
     }
 
     /**
